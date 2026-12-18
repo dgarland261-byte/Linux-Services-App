@@ -6,13 +6,44 @@ jobs:
   build:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
-      - run: dotnet publish windows/Relay.csproj -c Release -p:Platform=x64 -o publish
-      - uses: actions/upload-artifact@v4
+      - shell: bash
+        run: |
+          set -o pipefail
+          dotnet publish windows/Relay.csproj -c Release -p:Platform=x64 -o publish 2>&1 | tee build.log || {
+            grep -i error build.log | head -10 | while read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+      - uses: actions/upload-artifact@v6
         with:
           name: Relay-win-x64
           path: publish/
           if-no-files-found: error
+  package:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Relay-win-x64
+          path: Relay-win-x64
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view v3.0 --json isDraft --jq .isDraft)" = true
+          test -s Relay-win-x64/Relay.exe
+          cp LICENSE README.md Relay-win-x64/
+          zip -qr Relay-win-x64.zip Relay-win-x64
+          git archive --prefix=Relay-linux/ -o Relay-linux-python.zip HEAD LICENSE README.md requirements.txt services.py test_services.py
+          unzip -tq Relay-win-x64.zip
+          unzip -tq Relay-linux-python.zip
+          gh release upload v3.0 Relay-win-x64.zip Relay-linux-python.zip
