@@ -10,11 +10,14 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
-      - shell: bash
+      - uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '[17.0,18.0)'
+      - shell: pwsh
         run: |
-          set -o pipefail
-          dotnet publish windows/Relay.csproj -c Release -p:Platform=x64 -o publish 2>&1 | tee build.log || {
-            grep -i error build.log | head -10 | while read -r line; do echo "::error::$line"; done
+          msbuild windows/Relay.csproj -restore -t:Publish -p:Configuration=Release -p:Platform=x64 -p:PublishDir="$PWD/publish/" | Tee-Object build.log
+          if ($LASTEXITCODE) {
+            Select-String -Path build.log -Pattern 'error ' | Select-Object -First 8 | ForEach-Object { Write-Output "::error::$($_.Line)" }
             exit 1
           }
       - uses: actions/upload-artifact@v6

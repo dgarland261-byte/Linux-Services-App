@@ -32,10 +32,10 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest -v
 
 On x64 Windows 10 (1809 or later) or Windows 11, install Visual Studio
 2022 with WinUI application development, .NET 8 SDK and Windows SDK
-10.0.19041 or newer. From the repository root in PowerShell run
+10.0.19041 or newer. From the repository root in Developer PowerShell for Visual Studio 2022 run
 
 ```powershell
-dotnet publish windows/Relay.csproj -c Release -p:Platform=x64 -o publish
+msbuild windows/Relay.csproj -restore -t:Publish -p:Configuration=Release -p:Platform=x64 -p:PublishDir="$PWD/publish/"
 .\publish\Relay.exe
 ```
 
